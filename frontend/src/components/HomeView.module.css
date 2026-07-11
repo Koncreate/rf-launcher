@@ -1,0 +1,227 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 820px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.h {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+
+.meta {
+  display: flex;
+  gap: 18px;
+  color: var(--text-dim);
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+
+.meta b {
+  color: var(--text);
+}
+
+.channel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.channel select {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+}
+
+.play {
+  background: var(--ok);
+  border: none;
+  color: #06231a;
+  font-weight: 700;
+  padding: 12px 26px;
+  border-radius: var(--radius);
+}
+
+.ghost {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 12px 18px;
+  border-radius: var(--radius);
+}
+
+.ghost:hover {
+  border-color: var(--accent);
+}
+
+.panel,
+.progress {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+}
+
+.panelHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.panelHead h3 {
+  margin: 0;
+}
+
+.dim {
+  color: var(--text-dim);
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+
+.update {
+  background: var(--accent);
+  border: none;
+  color: white;
+  font-weight: 600;
+  padding: 10px 18px;
+  border-radius: var(--radius);
+  white-space: nowrap;
+}
+
+.update:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.files {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.file {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  gap: 12px;
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+.fpath {
+  font-family: ui-monospace, Menlo, monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fsize {
+  color: var(--text-dim);
+}
+
+.badgeMissing,
+.badgeStale {
+  font-size: 11px;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.badgeMissing {
+  background: rgba(244, 112, 112, 0.15);
+  color: var(--err);
+}
+
+.badgeStale {
+  background: rgba(242, 193, 78, 0.15);
+  color: var(--warn);
+}
+
+.prog {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress h3 {
+  margin: 0 0 12px;
+}
+
+.bar {
+  margin-bottom: 12px;
+}
+
+.barHead {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+
+.barState {
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.track {
+  height: 8px;
+  background: var(--bg);
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-2), var(--accent));
+  transition: width 0.2s;
+}
+
+.metrics {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 12px;
+}
+
+.metrics h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.metricsPre {
+  background: var(--bg);
+  padding: 8px;
+  border-radius: 6px;
+  overflow-x: auto;
+  margin: 0;
+}
