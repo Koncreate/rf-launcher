@@ -17,6 +17,28 @@ A lightweight game launcher built with Wails v3 + Datastar + Cloudflare R2.
 - Multi-channel release support
 - JWT-based authentication
 
+## Testing
+
+```bash
+# Unit tests (no Docker required)
+go test ./...
+
+# Integration tests (pure HTTP mock - no Docker needed)
+go test -tags=integration -v ./internal/download/...
+go test -tags=integration -v ./internal/launcher/...
+```
+
+### Integration Test Coverage
+
+| Test | Description |
+|------|-------------|
+| `TestDownloadManager_ProgressCallbacks` | Progress tracking (StateQueued→StateDownloading→StateDone) |
+| `TestDownloadManager_RateLimiting` | Rate limit enforcement (2MB throttled to 100KB/s) |
+| `TestDownloadManager_MockS3` | Parallel downloads with SHA256 verification |
+| `TestDownloadManager_ManifestVerification` | Ed25519 signature verification |
+| `TestLauncher_MockBackend` | Plan→Apply→Repair flow |
+| `TestFullFlow` (cmd/mockbackend) | Existing integration test |
+
 ## Development
 
 ```bash
