@@ -4,32 +4,31 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"rf-launcher/internal/auth"
-	"rf-launcher/internal/channels"
 	"rf-launcher/internal/config"
 	"rf-launcher/internal/launcher"
+	"rf-launcher/internal/templates"
 )
 
-// App is the Wails application struct. Its exported methods become the
-// JS-callable API surface (§5 responsibilities).
+// App is the Wails v3 service struct. Methods become HTTP handlers.
 type App struct {
 	ctx context.Context
 	svc *launcher.Service
 	log *slog.Logger
+	sse *templates.SSEStream
 }
 
-// NewApp creates a new App application struct.
+// NewApp creates a new App service.
 func NewApp() *App {
 	return &App{}
 }
 
-// startup is called when the app starts. It builds the core service and
-// restores the previous session (§8 steps 1-3).
-func (a *App) startup(ctx context.Context) {
+// Wails v3 lifecycle: Startup is called when app starts.
+func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 	a.log = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
@@ -48,8 +47,7 @@ func (a *App) startup(ctx context.Context) {
 		VerifierURL:    os.Getenv("RF_VERIFIER_URL"),
 		ManifestPubKey: os.Getenv("RF_MANIFEST_PUBKEY"),
 		Emit: func(name string, data any) {
-			// bridge Go events to the Wails frontend event bus
-			runtime.EventsEmit(ctx, name, data)
+			a.log.Info("emit", "name", name, "data", data)
 		},
 	})
 	if err != nil {
@@ -57,6 +55,7 @@ func (a *App) startup(ctx context.Context) {
 		return
 	}
 	a.svc = svc
+	a.sse = templates.NewSSEStream(svc)
 
 	if !svc.Session().Expired() {
 		if err := svc.RefreshSession(ctx); err != nil {
@@ -65,14 +64,21 @@ func (a *App) startup(ctx context.Context) {
 	}
 }
 
-// shutdown releases resources.
-func (a *App) shutdown(_ context.Context) {
+// Shutdown releases resources.
+func (a *App) Shutdown(ctx context.Context) {
 	if a.svc != nil {
 		_ = a.svc.Close()
 	}
 }
 
-// GetConfig returns the active configuration (§19).
+// HTTPHandlers returns custom HTTP handlers for Datastar SSE endpoints.
+func (a *App) HTTPHandlers() map[string]http.HandlerFunc {
+	return map[string]http.HandlerFunc{
+		"/download-progress": a.sse.DownloadProgress,
+	}
+}
+
+// GetConfig returns the active configuration.
 func (a *App) GetConfig() (config.Config, error) {
 	if a.svc == nil {
 		return config.Config{}, errUninit()
@@ -80,22 +86,25 @@ func (a *App) GetConfig() (config.Config, error) {
 	return a.svc.Config(), nil
 }
 
-// SaveConfig persists configuration (§19).
-func (a *App) SaveConfig(c config.Config) error {
+// SetSession persists a Clerk JWT.
+func (a *App) SetSession(token string, expiresIn int64, provider string) error {
 	if a.svc == nil {
 		return errUninit()
 	}
-	return a.svc.SaveConfig(c)
+	p, err := parseProvider(provider)
+	if err != nil {
+		return err
+	}
+	return a.svc.SetSession(token, expiresIn, p)
 }
 
-// AuthStatus summarizes the current authentication state for the UI (§6).
+// AuthStatus returns authentication state.
 type AuthStatus struct {
 	Authenticated bool   `json:"authenticated"`
 	Provider      string `json:"provider"`
 	UserID        string `json:"user_id"`
 }
 
-// AuthStatus returns whether a valid session exists.
 func (a *App) AuthStatus() (AuthStatus, error) {
 	if a.svc == nil {
 		return AuthStatus{}, errUninit()
@@ -108,47 +117,6 @@ func (a *App) AuthStatus() (AuthStatus, error) {
 	}, nil
 }
 
-// SetSession persists a Clerk JWT obtained from the webview login (§6).
-func (a *App) SetSession(token string, expiresIn int64, provider string) error {
-	if a.svc == nil {
-		return errUninit()
-	}
-	p, err := parseProvider(provider)
-	if err != nil {
-		return err
-	}
-	return a.svc.SetSession(token, expiresIn, p)
-}
-
-// Logout clears the local session (§5).
-func (a *App) Logout() error {
-	if a.svc == nil {
-		return errUninit()
-	}
-	return a.svc.Logout()
-}
-
-// GetChannels returns supported release channels (§17).
-func (a *App) GetChannels() []string {
-	out := make([]string, 0, len(channels.All()))
-	for _, c := range channels.All() {
-		out = append(out, c.String())
-	}
-	return out
-}
-
-// SetChannel switches the active release channel (§17).
-func (a *App) SetChannel(ch string) error {
-	if a.svc == nil {
-		return errUninit()
-	}
-	c, err := channels.Parse(ch)
-	if err != nil {
-		return err
-	}
-	return a.svc.SetChannel(c)
-}
-
 // StatusView is the combined status shown on the home screen.
 type StatusView struct {
 	Authenticated    bool     `json:"authenticated"`
@@ -159,8 +127,7 @@ type StatusView struct {
 	InstalledVersion string   `json:"installed_version"`
 }
 
-// GetStatus fetches backend + local status (§23, §8).
-func (a *App) GetStatus() (StatusView, error) {
+func (a *App) Status() (StatusView, error) {
 	if a.svc == nil {
 		return StatusView{}, errUninit()
 	}
@@ -178,7 +145,7 @@ func (a *App) GetStatus() (StatusView, error) {
 	}, nil
 }
 
-// Plan computes the update/repair plan for the active channel (§10, §11).
+// Plan computes the update/repair plan.
 func (a *App) Plan() (launcher.Plan, error) {
 	if a.svc == nil {
 		return launcher.Plan{}, errUninit()
@@ -186,28 +153,7 @@ func (a *App) Plan() (launcher.Plan, error) {
 	return a.svc.Plan(a.ctx)
 }
 
-// ApplyUpdate downloads missing/stale files per the latest plan (§10).
-func (a *App) ApplyUpdate() error {
-	if a.svc == nil {
-		return errUninit()
-	}
-	plan, err := a.svc.Plan(a.ctx)
-	if err != nil {
-		return err
-	}
-	return a.svc.Apply(a.ctx, plan)
-}
-
-// Repair re-verifies and redownloads corrupted files (§11).
-func (a *App) Repair() error {
-	if a.svc == nil {
-		return errUninit()
-	}
-	_, err := a.svc.Repair(a.ctx)
-	return err
-}
-
-// Launch runs the game executable (§5, §8, §15).
+// Launch runs the game executable.
 func (a *App) Launch() (string, error) {
 	if a.svc == nil {
 		return "", errUninit()
@@ -215,7 +161,7 @@ func (a *App) Launch() (string, error) {
 	return a.svc.Launch()
 }
 
-// SetInstallPath records the game installation directory (§15).
+// SetInstallPath records the game installation directory.
 func (a *App) SetInstallPath(p string) error {
 	if a.svc == nil {
 		return errUninit()
@@ -228,16 +174,6 @@ func (a *App) installedVersion() string {
 		return ""
 	}
 	return a.svc.InstalledVersion()
-}
-
-// GetMetrics returns the latest download progress metrics recorded by tally
-// (§13). Counters/gauges are keyed by name (tagged metrics include tags).
-func (a *App) GetMetrics() (map[string]any, error) {
-	if a.svc == nil {
-		return nil, errUninit()
-	}
-	c, g := a.svc.SnapshotMetrics()
-	return map[string]any{"counters": c, "gauges": g}, nil
 }
 
 func parseProvider(s string) (auth.Provider, error) {

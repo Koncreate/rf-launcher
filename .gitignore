@@ -5,14 +5,22 @@ launcher.db
 config.json
 dev/
 
-# misc
+# Wails v3 build artifacts
+*.app
+*.msi
+*.dmg
+*.deb
+*.exe
+
+# Go
 *.log
 *.test
 *.out
+
+# misc
 .DS_Store
 *.swp
 *~
 Thumbs.db
-.DS_Store?
 .Spotlight-V100
 .Trashes

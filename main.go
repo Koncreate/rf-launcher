@@ -1,37 +1,38 @@
 package main
 
 import (
-	"embed"
+	"log"
 
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"rf-launcher/internal/templates"
 )
 
-//go:embed all:frontend/dist
-var assets embed.FS
-
 func main() {
-	// Create an instance of the app structure
 	app := NewApp()
 
-	// Create application with options
-	err := wails.Run(&options.App{
-		Title:  "Concierge",
-		Width:  1024,
-		Height: 768,
-		AssetServer: &assetserver.Options{
-			Assets: assets,
+	wailsApp := application.New(application.Options{
+		Name:        "RhodesianFrontLauncher",
+		Description: "Game Launcher for Rhodesian Front",
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
-		BackgroundColour: &options.RGBA{R: 18, G: 20, B: 28, A: 1},
-		OnStartup:        app.startup,
-		OnShutdown:       app.shutdown,
-		Bind: []interface{}{
-			app,
+		Services: []application.Service{
+			application.NewService(app),
+		},
+		Assets: application.AssetOptions{
+			Handler: templates.Handler(),
 		},
 	})
 
+	wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title: "Rhodesian Front Launcher",
+		Width:  1024,
+		Height: 768,
+		URL: "/",
+	})
+
+	err := wailsApp.Run()
 	if err != nil {
-		println("Error:", err.Error())
+		log.Fatal(err)
 	}
 }
