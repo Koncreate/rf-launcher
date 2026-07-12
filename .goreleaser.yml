@@ -1,0 +1,14 @@
+# This is a GoReleaser Pro feature for MSI
+# Free alternative: use WiX manually via `task package:windows`
+# See installer/README.md for WiX manual build instructions
+
+# goreleaser.yml example for WiX MSI (Pro only):
+#
+# msi:
+#   - id: rhodesian-front-launcher
+#     wxs: installer/RhodesianFrontLauncher.wxs
+#     extensions:
+#       - WixToolset.Util.wixext
+#     arch: amd64
+#     flags:
+#       - -arch x64

@@ -1,0 +1,10 @@
+<Project Sdk="WixToolset.Sdk/7.0.0">
+  <PropertyGroup>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <PackageVersion>0.2.0</PackageVersion>
+  </PropertyGroup>
+  
+  <ItemGroup>
+    <WixExtension Include="WixToolset.Util.wixext" Version="5.*" />
+  </ItemGroup>
+</Project>

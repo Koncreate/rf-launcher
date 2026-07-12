@@ -7,6 +7,8 @@ import (
 	"rf-launcher/internal/templates"
 )
 
+var Version = "dev"
+
 func main() {
 	app := NewApp()
 
@@ -25,10 +27,11 @@ func main() {
 	})
 
 	wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Rhodesian Front Launcher",
-		Width:  1024,
-		Height: 768,
-		URL: "/",
+		Title:     "Rhodesian Front Launcher",
+		Width:     1024,
+		Height:    768,
+		URL:       "/",
+		Frameless: true,
 	})
 
 	err := wailsApp.Run()

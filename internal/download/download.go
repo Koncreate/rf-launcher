@@ -22,6 +22,7 @@ import (
 
 	"github.com/cavaliergopher/grab/v3"
 	"github.com/uber-go/tally/v4"
+	"rf-launcher/internal/integrity"
 )
 
 // State is the lifecycle state of a download job.
@@ -234,13 +235,15 @@ type rateWrap struct {
 	limit int64
 }
 
-func (r *rateWrap) WaitN(_ context.Context, n int) error {
-	// Throttle based on limit
-	if r.limit > 0 {
-		// Simple sleep-based rate limiting
+func (r *rateWrap) WaitN(ctx context.Context, n int) error {
+	if r.limit > 0 && n > 0 {
 		bytesPerMs := float64(r.limit) / 1000.0
-		if bytesPerMs > 0 {
-			time.Sleep(time.Duration(float64(n) / bytesPerMs * float64(time.Millisecond)))
+		sleepMs := time.Duration(float64(n) / bytesPerMs * float64(time.Millisecond))
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(sleepMs):
+			return nil
 		}
 	}
 	return nil
@@ -259,7 +262,7 @@ func (m *Manager) finalize(job Job, part string) error {
 			_ = f.Close()
 			return fmt.Errorf("hash: %w", err)
 		}
-		if got := hex.EncodeToString(h.Sum(nil)); !equalHex(got, job.SHA256) {
+		if got := hex.EncodeToString(h.Sum(nil)); !integrity.EqualHex(got, job.SHA256) {
 			_ = f.Close()
 			_ = os.Remove(part)
 			return fmt.Errorf("sha256 mismatch: got %s", got)
@@ -359,25 +362,6 @@ func (r *rateLimiter) Read(p []byte) (int, error) {
 		time.Sleep(time.Duration((ideal - elapsed) * float64(time.Second)))
 	}
 	return n, err
-}
-
-func equalHex(a, b string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := 0; i < len(a); i++ {
-		ca, cb := a[i], b[i]
-		if ca >= 'A' && ca <= 'F' {
-			ca += 'a' - 'A'
-		}
-		if cb >= 'A' && cb <= 'F' {
-			cb += 'a' - 'A'
-		}
-		if ca != cb {
-			return false
-		}
-	}
-	return true
 }
 
 // renameWithRetry renames src -> dst, retrying briefly to absorb transient

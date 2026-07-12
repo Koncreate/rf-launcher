@@ -1,0 +1,75 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package 
+    Name="Rhodesian Front Launcher"
+    Manufacturer="Rhodesian Front"
+    Version="0.2.0"
+    UpgradeCode="ae9a670d-34c3-4e8b-a2e2-9e5b7e8f9c1d">
+    
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Rhodesian Front Launcher" />
+    </StandardDirectory>
+    
+    <StandardDirectory Id="DesktopFolder" />
+    <StandardDirectory Id="ProgramMenuFolder" />
+  </Package>
+
+  <!-- Main executable -->
+  <Fragment>
+    <Component Id="MainExe" Directory="INSTALLFOLDER">
+      <File Id="LauncherExe" Source="$(var.ProjectDir)/../bin/launcher.exe" KeyPath="yes" />
+    </Component>
+  </Fragment>
+
+  <!-- Desktop shortcut -->
+  <Fragment>
+    <Component Id="DesktopShortcut" Directory="DesktopFolder">
+      <Shortcut Id="DesktopShortcut" Name="Rhodesian Front Launcher" Target="[#LauncherExe]" WorkingDirectory="INSTALLFOLDER" />
+      <RegistryValue Root="HKCU" Key="Software\Rhodesian Front Launcher" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+  </Fragment>
+
+  <!-- Start menu folder -->
+  <Fragment>
+    <Component Id="StartMenuFolder" Directory="ProgramMenuFolder">
+      <Directory Id="StartMenuDir" Name="Rhodesian Front Launcher" />
+      <RemoveFolder On="uninstall" Directory="StartMenuDir" />
+      <RegistryValue Root="HKCU" Key="Software\Rhodesian Front Launcher\StartMenu" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+  </Fragment>
+
+  <!-- Start menu shortcut -->
+  <Fragment>
+    <Component Id="StartMenuShortcut" Directory="StartMenuDir">
+      <Shortcut Id="StartMenuShortcut" Name="Rhodesian Front Launcher" Target="[#LauncherExe]" WorkingDirectory="INSTALLFOLDER" />
+    </Component>
+  </Fragment>
+
+  <!-- Uninstall registry entry (uses INSTALLFOLDER for directory constraint) -->
+  <Fragment>
+    <Component Id="UninstallRegistration" Directory="INSTALLFOLDER">
+      <RegistryKey Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\RhodesianFrontLauncher">
+        <RegistryValue Type="string" Name="DisplayName" Value="Rhodesian Front Launcher" />
+        <RegistryValue Type="string" Name="UninstallString" Value="msiexec /x [ProductCode]" />
+        <RegistryValue Type="string" Name="DisplayVersion" Value="0.2.0" />
+        <RegistryValue Type="string" Name="Publisher" Value="Rhodesian Front" />
+      </RegistryKey>
+    </Component>
+  </Fragment>
+
+  <!-- Feature grouping -->
+  <Fragment>
+    <ComponentGroup Id="ProductComponents">
+      <ComponentRef Id="MainExe" />
+      <ComponentRef Id="DesktopShortcut" />
+      <ComponentRef Id="StartMenuFolder" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="UninstallRegistration" />
+    </ComponentGroup>
+    
+    <Feature Id="Main">
+      <ComponentGroupRef Id="ProductComponents" />
+    </Feature>
+  </Fragment>
+</Wix>

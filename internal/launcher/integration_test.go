@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"os"
 	"path/filepath"
 	"testing"
@@ -92,7 +93,7 @@ func TestLauncher_MockBackend(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Content-Length", int64ToStr(int64(len(data))))
+		w.Header().Set("Content-Length", strconv.FormatInt(int64(len(data)), 10))
 		w.Write(data)
 	}))
 	defer fileSrv.Close()
@@ -168,29 +169,6 @@ func TestLauncher_MockBackend(t *testing.T) {
 			t.Error("repair did not fix corrupted file")
 		}
 	})
-}
-
-func int64ToStr(n int64) string {
-	if n == 0 {
-		return "0"
-	}
-	var neg bool
-	if n < 0 {
-		neg = true
-		n = -n
-	}
-	var buf [20]byte
-	i := len(buf)
-	for n > 0 {
-		i--
-		buf[i] = byte(n%10) + '0'
-		n /= 10
-	}
-	if neg {
-		i--
-		buf[i] = '-'
-	}
-	return string(buf[i:])
 }
 
 func signManifest(data []byte) ([]byte, ed25519.PublicKey, error) {

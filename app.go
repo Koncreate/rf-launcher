@@ -10,8 +10,8 @@ import (
 
 	"rf-launcher/internal/auth"
 	"rf-launcher/internal/config"
+	"rf-launcher/internal/download"
 	"rf-launcher/internal/launcher"
-	"rf-launcher/internal/templates"
 )
 
 // App is the Wails v3 service struct. Methods become HTTP handlers.
@@ -19,7 +19,6 @@ type App struct {
 	ctx context.Context
 	svc *launcher.Service
 	log *slog.Logger
-	sse *templates.SSEStream
 }
 
 // NewApp creates a new App service.
@@ -31,7 +30,6 @@ func NewApp() *App {
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 	a.log = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
-
 	exe, err := os.Executable()
 	if err != nil {
 		exe = "."
@@ -46,16 +44,12 @@ func (a *App) Startup(ctx context.Context) {
 		BackendURL:     os.Getenv("RF_BACKEND_URL"),
 		VerifierURL:    os.Getenv("RF_VERIFIER_URL"),
 		ManifestPubKey: os.Getenv("RF_MANIFEST_PUBKEY"),
-		Emit: func(name string, data any) {
-			a.log.Info("emit", "name", name, "data", data)
-		},
 	})
 	if err != nil {
 		a.log.Error("init service", "error", err)
 		return
 	}
 	a.svc = svc
-	a.sse = templates.NewSSEStream(svc)
 
 	if !svc.Session().Expired() {
 		if err := svc.RefreshSession(ctx); err != nil {
@@ -71,14 +65,25 @@ func (a *App) Shutdown(ctx context.Context) {
 	}
 }
 
-// HTTPHandlers returns custom HTTP handlers for Datastar SSE endpoints.
+// HTTPHandlers returns custom HTTP handlers.
 func (a *App) HTTPHandlers() map[string]http.HandlerFunc {
-	return map[string]http.HandlerFunc{
-		"/download-progress": a.sse.DownloadProgress,
-	}
+	return nil
 }
 
-// GetConfig returns the active configuration.
+// DownloadProgress initiates download via Apply.
+func (a *App) DownloadProgress() error {
+	if a.svc == nil {
+		return errUninit()
+	}
+	plan, err := a.svc.Plan(a.ctx)
+	if err != nil {
+		return err
+	}
+	return a.svc.Apply(a.ctx, plan, func(p download.Progress) {
+		a.log.Info("download progress", "path", p.Path, "state", p.State, "pct", p.Downloaded*100/p.Total)
+	})
+}
+
 func (a *App) GetConfig() (config.Config, error) {
 	if a.svc == nil {
 		return config.Config{}, errUninit()
@@ -86,7 +91,6 @@ func (a *App) GetConfig() (config.Config, error) {
 	return a.svc.Config(), nil
 }
 
-// SetSession persists a Clerk JWT.
 func (a *App) SetSession(token string, expiresIn int64, provider string) error {
 	if a.svc == nil {
 		return errUninit()
@@ -98,7 +102,6 @@ func (a *App) SetSession(token string, expiresIn int64, provider string) error {
 	return a.svc.SetSession(token, expiresIn, p)
 }
 
-// AuthStatus returns authentication state.
 type AuthStatus struct {
 	Authenticated bool   `json:"authenticated"`
 	Provider      string `json:"provider"`
@@ -117,7 +120,6 @@ func (a *App) AuthStatus() (AuthStatus, error) {
 	}, nil
 }
 
-// StatusView is the combined status shown on the home screen.
 type StatusView struct {
 	Authenticated    bool     `json:"authenticated"`
 	OwnedProducts    []string `json:"owned_products"`
@@ -145,7 +147,6 @@ func (a *App) Status() (StatusView, error) {
 	}, nil
 }
 
-// Plan computes the update/repair plan.
 func (a *App) Plan() (launcher.Plan, error) {
 	if a.svc == nil {
 		return launcher.Plan{}, errUninit()
@@ -153,7 +154,15 @@ func (a *App) Plan() (launcher.Plan, error) {
 	return a.svc.Plan(a.ctx)
 }
 
-// Launch runs the game executable.
+func (a *App) MinimizeWindow() {
+	a.log.Info("minimize requested")
+}
+
+func (a *App) ExitWindow() {
+	a.log.Info("exit requested")
+	os.Exit(0)
+}
+
 func (a *App) Launch() (string, error) {
 	if a.svc == nil {
 		return "", errUninit()
@@ -161,7 +170,6 @@ func (a *App) Launch() (string, error) {
 	return a.svc.Launch()
 }
 
-// SetInstallPath records the game installation directory.
 func (a *App) SetInstallPath(p string) error {
 	if a.svc == nil {
 		return errUninit()
@@ -178,14 +186,11 @@ func (a *App) installedVersion() string {
 
 func parseProvider(s string) (auth.Provider, error) {
 	switch auth.Provider(s) {
-	case auth.ProviderEmail, auth.ProviderGoogle, auth.ProviderDiscord,
-		auth.ProviderSteam, auth.ProviderPasskey:
+	case auth.ProviderEmail, auth.ProviderGoogle, auth.ProviderDiscord, auth.ProviderSteam, auth.ProviderPasskey:
 		return auth.Provider(s), nil
 	default:
 		return "", fmt.Errorf("unknown provider %q", s)
 	}
 }
 
-func errUninit() error {
-	return fmt.Errorf("launcher not initialized")
-}
+func errUninit() error { return fmt.Errorf("launcher not initialized") }

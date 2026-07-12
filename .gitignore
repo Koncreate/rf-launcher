@@ -5,9 +5,16 @@ launcher.db
 config.json
 dev/
 
+# Windows installer
+bin/*.msi
+
+# WiX build artifacts
+installer/bin/
+installer/obj/
+*.wixpdb
+
 # Wails v3 build artifacts
 *.app
-*.msi
 *.dmg
 *.deb
 *.exe

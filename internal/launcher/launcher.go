@@ -295,7 +295,7 @@ func (s *Service) Plan(ctx context.Context) (Plan, error) {
 
 // Apply downloads the files in the plan that are missing/stale using signed
 // URLs, resuming and verifying each (§10, §14). Progress is emitted as events.
-func (s *Service) Apply(ctx context.Context, plan Plan) error {
+func (s *Service) Apply(ctx context.Context, plan Plan, onProgress func(download.Progress)) error {
 	if s.session.Expired() {
 		return fmt.Errorf("not authenticated")
 	}
@@ -345,9 +345,14 @@ func (s *Service) Apply(ctx context.Context, plan Plan) error {
 		Metrics:    s.metricsScope.SubScope("download"),
 	}
 	mgr := download.New(opts)
-	onProg := func(p download.Progress) { s.emit(EventProgress, p) }
-	if err := mgr.Run(ctx, jobs, onProg); err != nil {
-		return err
+	if onProgress != nil {
+		if err := mgr.Run(ctx, jobs, onProgress); err != nil {
+			return err
+		}
+	} else {
+		if err := mgr.Run(ctx, jobs, func(p download.Progress) { s.emit(EventProgress, p) }); err != nil {
+			return err
+		}
 	}
 
 	// record new installed version
@@ -362,7 +367,7 @@ func (s *Service) Repair(ctx context.Context) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	if err := s.Apply(ctx, plan); err != nil {
+	if err := s.Apply(ctx, plan, nil); err != nil {
 		return plan, err
 	}
 	return plan, nil

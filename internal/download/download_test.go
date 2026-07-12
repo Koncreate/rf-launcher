@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -63,7 +64,7 @@ func TestDownloadManager_RateLimiting(t *testing.T) {
 
 	// Should take at least ~20 seconds for 2MB at 100KB/s
 	if elapsed < 15*time.Second {
-		t.Logf("warning: rate limiting may not be enforced (took %v)", elapsed)
+		t.Fatalf("rate limiting not enforced: expected >=15s for 2MB at 100KB/s, took %v", elapsed)
 	}
 }
 
@@ -151,7 +152,7 @@ func TestDownloadManager_MockS3(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for _, f := range testFiles {
 			if r.URL.Path == "/"+f.name {
-				w.Header().Set("Content-Length", int64ToStr(int64(len(f.data))))
+				w.Header().Set("Content-Length", strconv.FormatInt(int64(len(f.data)), 10))
 				w.Write(f.data)
 				return
 			}
@@ -222,27 +223,4 @@ func TestDownloadManager_ManifestVerification(t *testing.T) {
 	if len(sig) != 64 {
 		t.Error("Ed25519 signature should be 64 bytes")
 	}
-}
-
-func int64ToStr(n int64) string {
-	if n == 0 {
-		return "0"
-	}
-	var neg bool
-	if n < 0 {
-		neg = true
-		n = -n
-	}
-	var buf [20]byte
-	i := len(buf)
-	for n > 0 {
-		i--
-		buf[i] = byte(n%10) + '0'
-		n /= 10
-	}
-	if neg {
-		i--
-		buf[i] = '-'
-	}
-	return string(buf[i:])
 }

@@ -125,7 +125,7 @@ func TestFullFlow(t *testing.T) {
 	}
 
 	// 2) Apply: download + verify every file.
-	if err := svc.Apply(ctx, plan); err != nil {
+	if err := svc.Apply(ctx, plan, nil); err != nil {
 		t.Fatalf("apply: %v", err)
 	}
 	for _, f := range plan.Files {

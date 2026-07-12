@@ -3,54 +3,34 @@ package templates
 import (
 	"fmt"
 	"net/http"
-
-	"rf-launcher/internal/launcher"
 )
 
-// SSEStream handles download progress via SSE.
-type SSEStream struct {
-	svc *launcher.Service
-}
-
-// NewSSEStream creates SSE handler with launcher service.
-func NewSSEStream(svc *launcher.Service) *SSEStream {
-	return &SSEStream{svc: svc}
-}
-
-// DownloadProgress streams download progress.
-func (s *SSEStream) DownloadProgress(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
-
-	// Get plan
-	plan, err := s.svc.Plan(r.Context())
-	if err != nil {
-		fmt.Fprintf(w, "event: datastar-patch-signals\ndata: signals {\"error\": \"%s\"}\n\n", err.Error())
-		w.(http.Flusher).Flush()
-		return
+// SSEProgress sends download progress update.
+func SSEProgress(w http.ResponseWriter, path string, downloaded, total int64) {
+	prog := float64(downloaded) / float64(total) * 100
+	if total == 0 {
+		prog = 0
 	}
-
-	// Send initial state
-	fmt.Fprintf(w, "event: datastar-patch-signals\ndata: signals {\"downloading\": true, \"totalBytes\": %d}\n\n", plan.Total)
+	html := fmt.Sprintf(`<div id="action-panel-%s" class="w-full bg-zinc-800 p-4 rounded border border-zinc-700">
+<div class="flex justify-between text-xs text-zinc-300 mb-1">
+<span>Downloading...</span>
+<span class="font-mono text-indigo-400">%.1f%%</span>
+</div>
+<div class="w-full bg-zinc-950 h-2 rounded overflow-hidden">
+<div class="bg-indigo-500 h-full transition-all duration-75" style="width: %.1f%%"></div>
+</div>
+</div>`, escapeAttr(path), prog, prog)
+	fmt.Fprintf(w, "event: datastar-patch-elements\ndata: elements %s\n\n", html)
 	w.(http.Flusher).Flush()
+}
 
-	// Run download with SSE updates
-	for _, f := range plan.Files {
-		if f.State == launcher.StateFresh {
-			continue
-		}
-		fmt.Fprintf(w, "event: datastar-patch-elements\ndata: elements <div id=\"action-panel-%s\">Downloading %s...</div>\n\n", f.Path, f.Path)
-		w.(http.Flusher).Flush()
-
-		// Simulate chunked progress
-		for i := int64(0); i <= f.Size; i += 64 * 1024 {
-			SSEProgress(w, f.Path, i, f.Size)
-		}
-		SSEDone(w, f.Path, plan.Version)
-	}
-
-	// Signal done
-	fmt.Fprintf(w, "event: datastar-patch-signals\ndata: signals {\"downloading\": false, \"version\": \"%s\"}\n\n", plan.Version)
+// SSEDone sends completion state.
+func SSEDone(w http.ResponseWriter, path, version string) {
+	html := fmt.Sprintf(`<div id="action-panel-%s">
+<button data-on:click="@post('/games/launch/%s')" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-sm py-2 rounded font-semibold">
+Launch Ready %s
+</button>
+</div>`, escapeAttr(path), escapeAttr(path), escapeAttr(version))
+	fmt.Fprintf(w, "event: datastar-patch-elements\ndata: elements %s\n\n", html)
 	w.(http.Flusher).Flush()
 }

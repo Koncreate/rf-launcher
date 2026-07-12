@@ -52,34 +52,11 @@ func VerifyFile(path, expected string) bool {
 	if err != nil {
 		return false
 	}
-	return equalHex(fh.SHA256, expected)
+	return EqualHex(fh.SHA256, expected)
 }
 
-// VerifyStream hashes an in-memory stream and compares to expected. Used for
-// downloaded bytes before they are committed to disk (§14 pipeline).
-func VerifyStream(r io.Reader, expected string) (bool, error) {
-	h := sha256.New()
-	_, err := io.Copy(h, r)
-	if err != nil {
-		return false, fmt.Errorf("hash stream: %w", err)
-	}
-	got := hex.EncodeToString(h.Sum(nil))
-	return equalHex(got, expected), nil
-}
-
-// NewHasher returns a fresh SHA256 hasher and a closer that finalizes and
-// compares the digest to expected, returning an error on mismatch.
-func NewHasher(expected string) (hash.Hash, func() error) {
-	h := sha256.New()
-	return h, func() error {
-		if !equalHex(hex.EncodeToString(h.Sum(nil)), expected) {
-			return fmt.Errorf("sha256 mismatch: expected %s", expected)
-		}
-		return nil
-	}
-}
-
-func equalHex(a, b string) bool {
+// EqualHex compares two hex strings case-insensitively.
+func EqualHex(a, b string) bool {
 	if len(a) != len(b) {
 		return false
 	}
@@ -96,4 +73,28 @@ func equalHex(a, b string) bool {
 		}
 	}
 	return true
+}
+
+// VerifyStream hashes an in-memory stream and compares to expected. Used for
+// downloaded bytes before they are committed to disk (§14 pipeline).
+func VerifyStream(r io.Reader, expected string) (bool, error) {
+	h := sha256.New()
+	_, err := io.Copy(h, r)
+	if err != nil {
+		return false, fmt.Errorf("hash stream: %w", err)
+	}
+	got := hex.EncodeToString(h.Sum(nil))
+	return EqualHex(got, expected), nil
+}
+
+// NewHasher returns a fresh SHA256 hasher and a closer that finalizes and
+// compares the digest to expected, returning an error on mismatch.
+func NewHasher(expected string) (hash.Hash, func() error) {
+	h := sha256.New()
+	return h, func() error {
+		if !EqualHex(hex.EncodeToString(h.Sum(nil)), expected) {
+			return fmt.Errorf("sha256 mismatch: expected %s", expected)
+		}
+		return nil
+	}
 }
